@@ -1,0 +1,1173 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: LearnHub LMS API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: courses
+    description: Course operations
+  - name: lessons
+    description: Lesson operations
+  - name: enrollments
+    description: Enrollment operations
+  - name: users
+    description: User management
+  - name: categories
+    description: Course categories
+  - name: stats
+    description: Dashboard statistics
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /courses:
+    get:
+      operationId: listCourses
+      tags: [courses]
+      summary: List all courses
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        "200":
+          description: List of courses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseListResponse"
+    post:
+      operationId: createCourse
+      tags: [courses]
+      summary: Create a new course (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseBody"
+      responses:
+        "201":
+          description: Course created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /courses/mine:
+    get:
+      operationId: getMyCoursesMine
+      tags: [courses]
+      summary: Get courses owned by the authenticated instructor
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Instructor course list with aggregate stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /courses/featured:
+    get:
+      operationId: getFeaturedCourses
+      tags: [courses]
+      summary: Get featured/trending courses
+      responses:
+        "200":
+          description: Featured courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Course"
+
+  /courses/{id}:
+    get:
+      operationId: getCourse
+      tags: [courses]
+      summary: Get a course by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Course details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseWithLessons"
+        "404":
+          description: Course not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateCourse
+      tags: [courses]
+      summary: Update a course (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCourseBody"
+      responses:
+        "200":
+          description: Course updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "404":
+          description: Course not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteCourse
+      tags: [courses]
+      summary: Delete a course (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Course deleted
+        "404":
+          description: Course not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /courses/{courseId}/lessons:
+    get:
+      operationId: listLessons
+      tags: [lessons]
+      summary: List lessons for a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of lessons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lesson"
+    post:
+      operationId: createLesson
+      tags: [lessons]
+      summary: Create a lesson (admin only)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLessonBody"
+      responses:
+        "201":
+          description: Lesson created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+
+  /courses/{courseId}/lessons/{lessonId}:
+    get:
+      operationId: getLesson
+      tags: [lessons]
+      summary: Get a lesson
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lesson
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+    patch:
+      operationId: updateLesson
+      tags: [lessons]
+      summary: Update a lesson (admin only)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLessonBody"
+      responses:
+        "200":
+          description: Lesson updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+    delete:
+      operationId: deleteLesson
+      tags: [lessons]
+      summary: Delete a lesson (admin only)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Lesson deleted
+
+  /enrollments:
+    get:
+      operationId: getMyEnrollments
+      tags: [enrollments]
+      summary: Get current user enrollments
+      responses:
+        "200":
+          description: User enrollments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enrollment"
+    post:
+      operationId: enrollCourse
+      tags: [enrollments]
+      summary: Enroll in a course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollCourseBody"
+      responses:
+        "201":
+          description: Enrolled successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          description: Already enrolled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /enrollments/{courseId}:
+    delete:
+      operationId: unenrollCourse
+      tags: [enrollments]
+      summary: Unenroll from a course
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Unenrolled
+
+  /enrollments/qris:
+    post:
+      operationId: createEnrollmentQrisPayment
+      tags: [enrollments]
+      summary: Create QRIS payment for paid course enrollment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnrollmentQrisBody"
+      responses:
+        "201":
+          description: QRIS payment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QrisPayment"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /enrollments/qris/{paymentId}/status:
+    get:
+      operationId: getEnrollmentQrisPaymentStatus
+      tags: [enrollments]
+      summary: Get QRIS payment status
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: QRIS payment status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QrisPaymentStatus"
+        "404":
+          description: Payment transaction not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /enrollments/{courseId}/progress:
+    patch:
+      operationId: updateProgress
+      tags: [enrollments]
+      summary: Update lesson progress
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProgressBody"
+      responses:
+        "200":
+          description: Progress updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+
+  /webhooks/xendit/qris:
+    post:
+      operationId: receiveXenditQrisWebhook
+      tags: [enrollments]
+      summary: Receive Xendit QRIS webhook callback
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Webhook accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookReceipt"
+        "401":
+          description: Invalid callback token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/me/sync:
+    post:
+      operationId: syncUser
+      tags: [users]
+      summary: Sync Clerk user to database
+      responses:
+        "200":
+          description: User synced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all users (admin only)
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  /users/{userId}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user by ID (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete user (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: User deleted
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List course categories
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /stats/dashboard:
+    get:
+      operationId: getDashboardStats
+      tags: [stats]
+      summary: Get admin dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /stats/popular-courses:
+    get:
+      operationId: getPopularCourses
+      tags: [stats]
+      summary: Get most popular courses by enrollment
+      responses:
+        "200":
+          description: Popular courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourseEnrollmentStat"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        shortDescription:
+          type: string
+        thumbnail:
+          type: ["string", "null"]
+        category:
+          type: string
+        level:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        price:
+          type: number
+        isFree:
+          type: boolean
+        language:
+          type: string
+        instructor:
+          type: string
+        instructorId:
+          type: string
+        totalLessons:
+          type: integer
+        totalDuration:
+          type: integer
+        enrollmentCount:
+          type: integer
+        rating:
+          type: number
+        isPublished:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - description
+        - shortDescription
+        - category
+        - level
+        - price
+        - isFree
+        - language
+        - instructor
+        - instructorId
+        - totalLessons
+        - totalDuration
+        - enrollmentCount
+        - rating
+        - isPublished
+        - tags
+        - createdAt
+        - updatedAt
+
+    CourseWithLessons:
+      allOf:
+        - $ref: "#/components/schemas/Course"
+        - type: object
+          properties:
+            lessons:
+              type: array
+              items:
+                $ref: "#/components/schemas/Lesson"
+          required:
+            - lessons
+
+    CourseListResponse:
+      type: object
+      properties:
+        courses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Course"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+        publishedCount:
+          type: integer
+        draftCount:
+          type: integer
+        totalStudents:
+          type: integer
+      required:
+        - courses
+        - total
+        - page
+        - limit
+        - totalPages
+
+    CreateCourseBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        shortDescription:
+          type: string
+        thumbnail:
+          type: ["string", "null"]
+        category:
+          type: string
+        level:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        price:
+          type: number
+        isFree:
+          type: boolean
+        language:
+          type: string
+        instructor:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        isPublished:
+          type: boolean
+      required:
+        - title
+        - description
+        - shortDescription
+        - category
+        - level
+        - price
+        - isFree
+        - language
+        - instructor
+
+    UpdateCourseBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        shortDescription:
+          type: string
+        thumbnail:
+          type: ["string", "null"]
+        category:
+          type: string
+        level:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        price:
+          type: number
+        isFree:
+          type: boolean
+        language:
+          type: string
+        instructor:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        isPublished:
+          type: boolean
+
+    Lesson:
+      type: object
+      properties:
+        id:
+          type: string
+        courseId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        youtubeUrl:
+          type: string
+        youtubeId:
+          type: string
+        materialUrl:
+          type: ["string", "null"]
+        duration:
+          type: integer
+        order:
+          type: integer
+        isFree:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - courseId
+        - title
+        - description
+        - youtubeUrl
+        - youtubeId
+        - duration
+        - order
+        - isFree
+        - createdAt
+        - updatedAt
+
+    CreateLessonBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        youtubeUrl:
+          type: string
+        materialUrl:
+          type: ["string", "null"]
+        duration:
+          type: integer
+        order:
+          type: integer
+        isFree:
+          type: boolean
+      required:
+        - title
+        - description
+        - youtubeUrl
+        - duration
+        - order
+
+    UpdateLessonBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        youtubeUrl:
+          type: string
+        materialUrl:
+          type: ["string", "null"]
+        duration:
+          type: integer
+        order:
+          type: integer
+        isFree:
+          type: boolean
+
+    Enrollment:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        courseId:
+          type: string
+        course:
+          $ref: "#/components/schemas/Course"
+        completedLessons:
+          type: array
+          items:
+            type: string
+        progress:
+          type: number
+        enrolledAt:
+          type: string
+          format: date-time
+        lastAccessedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - id
+        - userId
+        - courseId
+        - completedLessons
+        - progress
+        - enrolledAt
+
+    EnrollCourseBody:
+      type: object
+      properties:
+        courseId:
+          type: string
+        qrisPaymentId:
+          type: string
+      required:
+        - courseId
+
+    CreateEnrollmentQrisBody:
+      type: object
+      properties:
+        courseId:
+          type: string
+      required:
+        - courseId
+
+    QrisPayment:
+      type: object
+      properties:
+        id:
+          type: string
+        referenceId:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        qrString:
+          type: string
+        status:
+          type: string
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - id
+        - referenceId
+        - amount
+        - currency
+        - qrString
+        - status
+
+    QrisPaymentStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        paid:
+          type: boolean
+        payments:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - id
+        - status
+        - paid
+        - payments
+
+    WebhookReceipt:
+      type: object
+      properties:
+        received:
+          type: boolean
+      required:
+        - received
+
+    UpdateProgressBody:
+      type: object
+      properties:
+        lessonId:
+          type: string
+        completed:
+          type: boolean
+      required:
+        - lessonId
+        - completed
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        clerkId:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [student, admin]
+        enrollmentCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - clerkId
+        - email
+        - role
+        - enrollmentCount
+        - createdAt
+
+    UserListResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserProfile"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - users
+        - total
+        - page
+        - limit
+        - totalPages
+
+    UpdateUserBody:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [student, admin]
+        firstName:
+          type: string
+        lastName:
+          type: string
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        icon:
+          type: string
+        courseCount:
+          type: integer
+      required:
+        - id
+        - name
+        - slug
+        - icon
+        - courseCount
+
+    DashboardStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        totalCourses:
+          type: integer
+        totalEnrollments:
+          type: integer
+        totalRevenue:
+          type: number
+        recentEnrollments:
+          type: integer
+        publishedCourses:
+          type: integer
+        draftCourses:
+          type: integer
+      required:
+        - totalUsers
+        - totalCourses
+        - totalEnrollments
+        - totalRevenue
+        - recentEnrollments
+        - publishedCourses
+        - draftCourses
+
+    CourseEnrollmentStat:
+      type: object
+      properties:
+        courseId:
+          type: string
+        title:
+          type: string
+        enrollmentCount:
+          type: integer
+        thumbnail:
+          type: ["string", "null"]
+      required:
+        - courseId
+        - title
+        - enrollmentCount

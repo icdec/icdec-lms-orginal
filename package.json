@@ -1,0 +1,22 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "packageManager": "pnpm@9.1.0",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "preinstall": "node -e \"console.log('skip preinstall')\"",
+    "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+  },
+  "private": true,
+  "devDependencies": {
+    "@rollup/rollup-darwin-arm64": "4.60.2",
+    "@tailwindcss/oxide-darwin-arm64": "4.2.4",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2"
+  }
+}
